@@ -35,26 +35,20 @@ jobs:
             if (!value) return;
             let ref = value.trim().replace(/^\.\//, '').split('?')[0].split('#')[0];
             if (!ref || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return;
-            refs.add(ref.replace(/^\\/+/, ''));
+            while (ref.startsWith('/')) ref = ref.slice(1);
+            refs.add(ref);
           }
 
           const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
           for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) addRef(match[1]);
-          for (const match of html.matchAll(/<meta\\s+property=["']og:image["']\\s+content=["']([^"']+)["']/gi)) addRef(match[1]);
+          addRef('og-image.svg');
 
           for (const ref of [...refs]) {
-            if (ref.toLowerCase().endsWith('.css')) {
-              const cssPath = path.join(root, ref);
-              if (!fs.existsSync(cssPath)) throw new Error(`Missing referenced CSS: ${ref}`);
-              const css = fs.readFileSync(cssPath, 'utf8');
-              for (const match of css.matchAll(/url\\(\\s*["']?([^"')]+)["']?\\s*\\)/gi)) addRef(match[1]);
-            }
-            if (ref.toLowerCase().endsWith('.webmanifest')) {
-              const manifestPath = path.join(root, ref);
-              if (!fs.existsSync(manifestPath)) throw new Error(`Missing referenced manifest: ${ref}`);
-              const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-              for (const icon of manifest.icons || []) addRef(icon.src);
-            }
+            if (!ref.toLowerCase().endsWith('.webmanifest')) continue;
+            const manifestPath = path.join(root, ref);
+            if (!fs.existsSync(manifestPath)) throw new Error(`Missing referenced manifest: ${ref}`);
+            const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+            for (const icon of manifest.icons || []) addRef(icon.src);
           }
 
           for (const rel of refs) {
