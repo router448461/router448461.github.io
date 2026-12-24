@@ -34,19 +34,27 @@ jobs:
           function addRef(value) {
             if (!value) return;
             let ref = value.trim().replace(/^\.\//, '').split('?')[0].split('#')[0];
-            if (!ref || ref.startsWith('/') || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return;
-            refs.add(ref);
+            if (!ref || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return;
+            refs.add(ref.replace(/^\\/+/, ''));
           }
 
           const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
           for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) addRef(match[1]);
+          for (const match of html.matchAll(/<meta\\s+property=["']og:image["']\\s+content=["']([^"']+)["']/gi)) addRef(match[1]);
 
           for (const ref of [...refs]) {
-            if (!ref.toLowerCase().endsWith('.css')) continue;
-            const cssPath = path.join(root, ref);
-            if (!fs.existsSync(cssPath)) throw new Error(`Missing referenced CSS: ${ref}`);
-            const css = fs.readFileSync(cssPath, 'utf8');
-            for (const match of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) addRef(match[1]);
+            if (ref.toLowerCase().endsWith('.css')) {
+              const cssPath = path.join(root, ref);
+              if (!fs.existsSync(cssPath)) throw new Error(`Missing referenced CSS: ${ref}`);
+              const css = fs.readFileSync(cssPath, 'utf8');
+              for (const match of css.matchAll(/url\\(\\s*["']?([^"')]+)["']?\\s*\\)/gi)) addRef(match[1]);
+            }
+            if (ref.toLowerCase().endsWith('.webmanifest')) {
+              const manifestPath = path.join(root, ref);
+              if (!fs.existsSync(manifestPath)) throw new Error(`Missing referenced manifest: ${ref}`);
+              const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+              for (const icon of manifest.icons || []) addRef(icon.src);
+            }
           }
 
           for (const rel of refs) {
@@ -58,9 +66,6 @@ jobs:
             fs.mkdirSync(path.dirname(dest), { recursive: true });
             fs.copyFileSync(source, dest);
           }
-
-          const qr = path.join(root, 'qr');
-          if (fs.existsSync(qr)) fs.cpSync(qr, path.join(stage, 'qr'), { recursive: true });
 
           const count = fs.readdirSync(stage, { recursive: true }).filter((p) => fs.statSync(path.join(stage, p)).isFile()).length;
           console.log(`Validated and staged ${count} files.`);
@@ -126,7 +131,7 @@ jobs:
               --retry 5 --retry-all-errors --retry-delay 3 \
               --connect-timeout 10 --max-time 45 \
               "${gateway}/ipfs/${cid}/index.html" -o ipfs-index.html && \
-              grep -q "ROUTER 448461" ipfs-index.html; then
+              grep -q "TARTARIA" ipfs-index.html; then
               active="$gateway"
               echo "Verified publication through ${active}"
               break

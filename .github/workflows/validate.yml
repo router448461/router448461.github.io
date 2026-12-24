@@ -1,4 +1,4 @@
-name: Validate referral directory
+name: Validate Tartaria page
 
 on:
   push:
@@ -16,5 +16,5 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run referral integrity check
+      - name: Validate Tartaria CRT page
         run: node tools/validate.mjs
